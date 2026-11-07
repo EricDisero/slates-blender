@@ -36,8 +36,13 @@ retained in every adapted file. Changes made by Slates:
   file under `data/` is redistributed unmodified — all 4,390 verified
   byte-identical to the upstream corpus on 2026-08-28.
 
-`slates_blender/previs.py`, `scene.py`, `docs.py` and `__init__.py` are original
-work by Slates, also GPL-3.0-or-later.
+`slates_blender/previs.py`, `scene.py`, `docs.py`, `bridge_auth.py` and
+`__init__.py` are original work by Slates, also GPL-3.0-or-later.
+
+`bridge_auth.py` changes how the bridge behaves without changing its files: at
+runtime it replaces the server's request entry point with a guard that requires
+signed requests and signs replies. The upstream request and reply travel inside
+that envelope unchanged.
 
 ## Blender documentation
 

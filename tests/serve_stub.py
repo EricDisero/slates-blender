@@ -17,7 +17,10 @@ and watch a real client receive the reply on the socket it never let go of.
 What this does NOT cover: anything that actually touches a scene. `previs.py`
 and `scene.py` reach `bpy.context` and need a real Blender.
 
-Usage:  python tests/serve_stub.py [--port 9876] [--seconds 30] [--background]
+It serves through the signed-request guard, as the add-on does. `--legacy` skips
+the guard, which is what an add-on older than the guard looks like to a client.
+
+Usage:  python tests/serve_stub.py [--port 9876] [--seconds 30] [--background] [--legacy]
 """
 
 from __future__ import annotations
@@ -132,14 +135,24 @@ def main() -> int:
             "does not support them headless), so it cannot test a render."
         ),
     )
+    parser.add_argument(
+        "--legacy",
+        action="store_true",
+        help="Serve without the signed-request guard, like an add-on from before it.",
+    )
     args = parser.parse_args()
 
     install_bpy_stub()
     sys.path.insert(0, ROOT)
 
+    from slates_blender import bridge_auth
     from slates_blender.bridge import server
 
+    if not args.legacy:
+        bridge_auth.install()
     server.start("127.0.0.1", args.port)
+    if not args.legacy:
+        bridge_auth.arm(args.port)
     print(f"[stub] bridge listening on 127.0.0.1:{args.port}", flush=True)
 
     import time
@@ -159,6 +172,8 @@ def main() -> int:
         pass
     finally:
         server.stop()
+        if not args.legacy:
+            bridge_auth.disarm(args.port)
         print("[stub] stopped", flush=True)
     return 0
 

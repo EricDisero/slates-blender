@@ -21,7 +21,7 @@ import socket
 
 import bpy
 
-from . import bridge
+from . import bridge, bridge_auth
 
 BRIDGE_HOST = "127.0.0.1"
 DEFAULT_PORT = 9876
@@ -91,11 +91,23 @@ def start_bridge() -> int:
         if taken is not None:
             last_os_error = taken
             continue
+        # The guard goes up first, and the token only after the bind: a bind that
+        # fails must leave the token of whichever Blender holds this port alone.
+        bridge_auth.install()
         try:
             bridge.start(BRIDGE_HOST, candidate)
         except OSError as error:
             last_os_error = error
             continue
+        try:
+            bridge_auth.arm(candidate)
+        except OSError as error:
+            # Never keep a bridge without its token: nothing could use it, and
+            # the panel would claim a connection that cannot exist.
+            bridge.stop()
+            _active_port = None
+            _last_error = f"Could not write the bridge token ({error})."
+            raise RuntimeError(_last_error) from error
         _active_port = candidate
         return candidate
 
@@ -110,6 +122,8 @@ def start_bridge() -> int:
 def stop_bridge() -> None:
     global _active_port
     bridge.stop()
+    if _active_port is not None:
+        bridge_auth.disarm(_active_port)
     _active_port = None
 
 

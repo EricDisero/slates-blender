@@ -12,7 +12,7 @@ A Blender add-on that lets a Claude/Codex agent build a **blocking pass** — un
 
 1. Download `slates_blender-<version>.zip` from <https://slates.video/blender>.
 2. Blender → `Edit ▸ Preferences ▸ Add-ons ▸ Install from Disk`, pick the zip.
-3. In the 3D viewport press **N**, open the **Slates** tab, click **Start Bridge**.
+3. The bridge starts on its own when Blender loads the add-on. To check it, or to stop it, press **N** in the 3D viewport and open the **Slates** tab. Turn off **Start bridge automatically** in the add-on's preferences to start it by hand with **Start Bridge**.
 
 Requires **Blender 5.1+**. The floor is deliberate — the bundled API reference is the 5.1 set, and an agent grepping 4.x docs to write 5.x `bpy` is worse than one with no docs at all.
 
@@ -24,6 +24,8 @@ slates login
 ```
 
 The Slates MCP server finds this Blender automatically while the bridge is running. There is no second connector to configure.
+
+**What the bridge can do:** it runs any Python it is sent, as you, with everything your user account can reach. Only a program that can read the token the add-on writes to `~/.slates` can use it, and the token changes each time the bridge starts. The token file grants your account alone, with nothing inherited from your home folder on Windows, which shuts out other accounts on this computer. A program running under your own account can still read the token, and so can an administrator who takes the file over, so stop the bridge when you are not using it if you run software you do not trust.
 
 ---
 

@@ -1,6 +1,6 @@
 # slates-blender: Claude code notes
 
-Blender 5.1+ add-on, GPL-3.0-or-later. Opens a localhost execution bridge, ships Blender's documentation, and renders the blocking pass. Everything else lives in `slates-mcp`. Status: live; users install it through a static extension repository. The workspace parent's `CLAUDE.md` loads with this file and holds the GPL-boundary, two-repo protocol-change, commit and `npm run dev` rules.
+Blender 5.1+ add-on, GPL-3.0-or-later. Opens a localhost execution bridge, ships Blender's documentation, and renders the blocking pass. Everything else lives in `slates-mcp`. Status: live; users install it through a static extension repository. The workspace parent's `CLAUDE.md` holds the GPL-boundary, protocol-change, commit and `npm run dev` rules.
 
 ## Commands
 
@@ -8,10 +8,11 @@ Blender 5.1+ add-on, GPL-3.0-or-later. Opens a localhost execution bridge, ships
 python scripts/build.py                 # builds dist/ (one zip) and prints the remaining release commands
 python -m compileall -q slates_blender  # syntax check
 python tests/port_fallback.py           # asserts the bridge never binds an occupied port; must stay green
+python tests/bridge_security.py         # asserts nothing runs without the token; must stay green
 python tests/serve_stub.py              # harness, not assertions: serves the real bridge for 30s against a stubbed bpy
 ```
 
-`serve_stub.py` stands `bridge/server.py` up with no Blender so you can drive it from the Node client (`slates-mcp/packages/shared/dist/clients/blender.js`) and watch the framing, the JSON envelope and the error paths for real.
+`serve_stub.py` serves `bridge/server.py` with no Blender, so the Node client (`slates-mcp/packages/shared/dist/clients/blender.js`) can exercise framing, the JSON envelope and error paths. `--legacy` serves it unguarded, like an add-on from before the token.
 
 ## Layout
 
@@ -20,9 +21,10 @@ slates-blender/
 ├── blender_manifest.toml     extension manifest (id, version, wheels, version floor)
 ├── wheels/docutils-*.whl     required by the RST parser
 ├── scripts/build.py          zips the extension (hoists slates_blender/* to root)
-├── tests/                    port_fallback.py, serve_stub.py
+├── tests/                    port_fallback.py, bridge_security.py, serve_stub.py
 └── slates_blender/
     ├── __init__.py           registration, panel, operators, port binding
+    ├── bridge_auth.py        the token and signed requests, in front of bridge/
     ├── previs.py             the deliverable: scene-camera render to mp4
     ├── scene.py              scene, camera and collection summary
     ├── docs.py               API lookup and full-text search over data/
@@ -34,22 +36,23 @@ slates-blender/
 ## Rules
 
 - **Never edit `bridge/` or `rst/` beyond import rewrites.** They are vendored from Blender Lab's `blender_mcp` at a pinned revision; divergence means we own a socket protocol we did not write and cannot pull fixes for. Record every change to them in `NOTICE.md`.
+- **Nothing runs without the bridge token.** The bridge runs arbitrary Python as the user, so `bridge_auth.py` guards its one request entry point and `start_bridge` closes the socket if it cannot arm it. Never add a path around it. Format: `docs/bridge-protocol.md`.
 - **The add-on is a dumb executor.** No model choice, no prompts, no credit logic, no project state, and no Slates business logic imported into this package. Anything that would need a plugin reinstall to change belongs in `slates-mcp`.
 - **`blender_version_min` tracks the bundled docs.** The corpus under `data/` is Blender 5.1; if you refresh the docs, move the floor with them. Mismatched docs are worse than none, because wrong-but-plausible signatures read as authoritative.
-- **Snapshot and restore everything a `bpy` call touches** (`_snapshot` and `_restore` in `previs.py`). `previs.py` runs inside the user's live .blend, and leaving the engine on Workbench or the format on FFMPEG corrupts their next hand render. `_snapshot` copies array properties, because an RNA array is a live proxy into Blender's memory.
+- **Snapshot and restore everything a `bpy` call touches** (`_snapshot` and `_restore` in `previs.py`). It runs inside the user's live .blend, and a leftover engine or format corrupts their next hand render. `_snapshot` copies array properties, because an RNA array is a live proxy into Blender's memory.
 - **Blocking render is `render.render`, never `render.opengl`, and it is invoked, not exec'd.** Restore the snapshot inside the render checker after the job ends, never in a `finally` on that path.
-- **Pin the whole Workbench shading block** (`_PREVIS_SHADING`) alongside the engine, so the render never rides on scene values the user may never have opened.
+- **Pin the whole Workbench shading block** (`_PREVIS_SHADING`) with the engine, so the render never rides on unseen scene values.
 - **Never guess the render output filename.** Render into an exclusive directory and discover what landed (`_newest_video_in`).
-- **Feature-detect, never branch on Blender version** (`_select_video_output`, `_apply_ffmpeg`, `scene._action_fcurves`). When the API reference lacks a property, the manual settles it, then the running Blender through `slates_blender_execute`.
+- **Feature-detect, never branch on Blender version** (`_select_video_output`, `_apply_ffmpeg`, `scene._action_fcurves`). A property missing from the API reference: check the manual, then the running Blender.
 - **Keyframe seconds are `(frame - scene.frame_start) / fps`**: the first rendered frame is t=0.
-- **Main thread only.** `bpy` is not thread-safe; the bridge marshals execution onto Blender's timer, and nothing here may spawn a thread that touches `bpy.data` or `bpy.ops`.
-- **Probe a port before binding it** (`_port_is_free`). `bind()` failing does not tell you a port is taken, because on Windows `SO_REUSEADDR` lets a second listener bind.
+- **Main thread only.** `bpy` is not thread-safe: the bridge marshals onto Blender's timer, and no thread here may touch `bpy.data` or `bpy.ops`.
+- **Probe a port before binding it** (`_port_is_free`). On Windows `SO_REUSEADDR` lets a second listener bind, so a working `bind()` proves nothing.
 - **A build is not a release, and a subscribed user is not auto-updated.** The extension repository URL can never move, and no copy anywhere may say the add-on updates itself.
 
 ## Read when
 
 | Situation | Read |
 |---|---|
-| Changing `render_blocking`, the shading pins, video output selection, keyframe timing, or anything a Blender release may have moved | [`docs/previs-render-rules.md`](docs/previs-render-rules.md) |
-| Changing what the bridge accepts or returns, adding a helper the agent can call, or touching port binding | [`docs/bridge-protocol.md`](docs/bridge-protocol.md) |
+| Changing `render_blocking`, shading pins, video output, keyframe timing, or anything a Blender release may move | [`docs/previs-render-rules.md`](docs/previs-render-rules.md) |
+| Changing what the bridge accepts or returns, an agent helper, or port binding | [`docs/bridge-protocol.md`](docs/bridge-protocol.md) |
 | Any release, or any copy about how the add-on updates | [`docs/releasing.md`](docs/releasing.md) |

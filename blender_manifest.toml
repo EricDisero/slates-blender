@@ -21,8 +21,8 @@ platforms = ["windows-x64", "macos-arm64", "macos-x64", "linux-x64"]
 wheels = ["./wheels/docutils-0.23-py3-none-any.whl"]
 
 [permissions]
-network = "Accept local connections from the Slates MCP server on 127.0.0.1"
-files = "Write viewport renders so they can be imported into a Slates project"
+network = "Run any Python sent by local tools holding the bridge token"
+files = "Write renders, and the bridge token in the .slates home folder"
 
 [build]
 paths_exclude_pattern = [

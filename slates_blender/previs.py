@@ -52,11 +52,14 @@ Four decisions in here are load-bearing:
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 import time
 from collections.abc import Callable
 
 import bpy
+
+_BASENAME_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 # 🚨 LOAD-BEARING, not a preference. `render.render` renders with the SCENE's
 # engine, so this is the whole reason a regular camera render comes out as flat
@@ -236,6 +239,12 @@ def render_blocking(
     ``defer`` defaults to "yes unless Blender is running headless", because
     background Blender has no job system to poll and no UI to keep responsive.
     """
+    # The stem joins the output directory below, so a separator or `..` would
+    # write outside the exclusive directory `_newest_video_in` relies on.
+    if not _BASENAME_RE.fullmatch(basename):
+        raise PrevisError(
+            f"basename {basename!r} must be letters, digits, `_` and `-` only."
+        )
     if defer is None:
         defer = not bpy.app.background
     scene = bpy.context.scene
