@@ -70,11 +70,9 @@ def main() -> int:
     busy = _range_is_clear(addon.DEFAULT_PORT, addon.DEFAULT_PORT + addon.PORT_FALLBACKS)
     if busy:
         print(
-            "  SKIPPED: ports {} already in use. Close the Blender that is serving "
+            f"  SKIPPED: ports {busy} already in use. Close the Blender that is serving "
             "the bridge (or stop it from the Slates panel) and run this again; this "
-            "test needs the whole {}-{} range to itself.".format(
-                busy, addon.DEFAULT_PORT, addon.DEFAULT_PORT + addon.PORT_FALLBACKS
-            )
+            f"test needs the whole {addon.DEFAULT_PORT}-{addon.DEFAULT_PORT + addon.PORT_FALLBACKS} range to itself."
         )
         return 0
 

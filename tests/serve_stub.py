@@ -47,7 +47,7 @@ def install_bpy_stub() -> None:
 
     ops = types.ModuleType("bpy.ops")
 
-    def _op_create_function(module, func):  # noqa: ANN001
+    def _op_create_function(module, func):
         def _call(*args, **kwargs):
             return {"FINISHED"}
 
@@ -68,10 +68,10 @@ def install_bpy_stub() -> None:
         def __init__(self, module: str) -> None:
             self._module = module
 
-        def __getattr__(self, func: str):  # noqa: ANN202
+        def __getattr__(self, func: str):
             return ops._op_create_function(self._module, func)
 
-    def _ops_getattr(module: str):  # noqa: ANN202
+    def _ops_getattr(module: str):
         if module.startswith("_"):
             raise AttributeError(module)
         return _OpNamespace(module)

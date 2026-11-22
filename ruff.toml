@@ -1,0 +1,11 @@
+target-version = "py311"
+extend-exclude = [
+    ".claude/hooks",
+    "slates_blender/bridge",
+    "slates_blender/data",
+    "slates_blender/rst",
+]
+force-exclude = true
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "UP", "BLE", "RUF100", "S110"]

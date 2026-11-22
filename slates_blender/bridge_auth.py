@@ -83,7 +83,7 @@ def _sealed_check(
     def check() -> dict[str, object] | None:
         try:
             result = check_fn()
-        except Exception:  # pylint: disable=broad-exception-caught
+        except Exception:  # noqa: BLE001 - seal errors from the deferred job
             return _sealed(
                 nonce, {"status": "error", "message": traceback.format_exc(), **output}
             )
@@ -121,7 +121,7 @@ def _execute(
 
     try:
         result, strict_json = execute(payload.encode("utf-8"))
-    except Exception:  # pylint: disable=broad-exception-caught
+    except Exception:  # noqa: BLE001 - seal errors from the bridge executor
         message = traceback.format_exc()
         return server._ExecResult(
             {"status": "ok", "result": _sealed(nonce, {"status": "error", "message": message})}
@@ -156,7 +156,7 @@ def _guard(
             return _execute(request, execute)
         if kind == "execute":
             return _refused(CLIENT_TOO_OLD_MESSAGE)
-        return _refused("Unknown request type: {!r}".format(kind))
+        return _refused(f"Unknown request type: {kind!r}")
 
     guarded.__wrapped__ = execute
     return guarded

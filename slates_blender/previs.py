@@ -156,7 +156,7 @@ def _restore(saved) -> None:
     for owner, attr, value in saved:
         try:
             setattr(owner, attr, value)
-        except Exception:  # noqa: BLE001 - restoring must never mask the real error
+        except Exception:  # noqa: BLE001, S110 - keep restoring without masking the render error
             pass
 
 

@@ -3,12 +3,12 @@
 
 """Exercise previs against the bridge's bpy stub and real socket teardown."""
 
-from pathlib import Path
 import socket
 import sys
+import unittest
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from serve_stub import ROOT, install_bpy_stub
@@ -16,8 +16,8 @@ from serve_stub import ROOT, install_bpy_stub
 sys.path.insert(0, ROOT)
 install_bpy_stub()
 
-from slates_blender import previs
-from slates_blender.bridge import deferred
+from slates_blender import previs  # noqa: E402 - needs the installed bpy stub
+from slates_blender.bridge import deferred  # noqa: E402
 
 
 class PrevisCheck(unittest.TestCase):
