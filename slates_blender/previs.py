@@ -129,6 +129,7 @@ _VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov", ".avi", ".webm", ".flv", ".ogv")
 # before we stop waiting for it to start. Generous: it only bounds the gap
 # between `INVOKE_DEFAULT` returning and the job registering, never the render.
 _JOB_START_GRACE_SECONDS = 5.0
+_RENDER_POLL_INTERVAL_SECONDS = 0.05
 
 
 class PrevisError(RuntimeError):
@@ -267,8 +268,8 @@ def render_blocking(
         output_dir = tempfile.mkdtemp(prefix="slates_blocking_")
     else:
         output_dir = bpy.path.abspath(output_dir)
-        output_dir = os.path.join(output_dir, f"{basename}_{int(time.time())}")
-    os.makedirs(output_dir, exist_ok=True)
+        os.makedirs(output_dir, exist_ok=True)
+        output_dir = tempfile.mkdtemp(prefix=f"{basename}_", dir=output_dir)
 
     render = scene.render
     image_settings = render.image_settings
@@ -373,27 +374,30 @@ def render_blocking(
 
     # 🚨 "NOT RUNNING" MEANS "FINISHED" ONLY AFTER IT HAS STARTED.
     # `INVOKE_DEFAULT` returns before Blender has spun the job up, and the
-    # bridge polls the checker 50ms later — so a naive `if not is_job_running:
+    # cleanup timer may run before then, so a naive `if not is_job_running:
     # we're done` reports failure on the very first tick, every time, because
     # no frame has been written yet. The job must be SEEN running once (or the
     # grace window must lapse, which is the honest signal that the invoke did
     # nothing at all).
-    state = {"seen_running": False, "deadline": time.monotonic() + _JOB_START_GRACE_SECONDS}
+    seen_running = False
+    deadline = time.monotonic() + _JOB_START_GRACE_SECONDS
+    scene_restored = False
+
+    def restore_after_render() -> float | None:
+        nonlocal seen_running, scene_restored
+        if bpy.app.is_job_running("RENDER"):
+            seen_running = True
+            return _RENDER_POLL_INTERVAL_SECONDS
+        if not seen_running and time.monotonic() < deadline:
+            return _RENDER_POLL_INTERVAL_SECONDS
+        _restore(saved)
+        scene_restored = True
+        return None
+
+    # Blender owns this timer even after the bridge drops a disconnected client.
+    bpy.app.timers.register(restore_after_render, first_interval=_RENDER_POLL_INTERVAL_SECONDS)
 
     def check_is_finished() -> dict[str, object] | None:
-        """Bridge deferred-response convention: None until the render lands.
-
-        Polled on the bridge's own timer (`bridge/deferred.py`), so it must stay
-        cheap — one job-state query, then one directory listing exactly once.
-        """
-        if bpy.app.is_job_running("RENDER"):
-            state["seen_running"] = True
-            return None
-        if not state["seen_running"] and time.monotonic() < state["deadline"]:
-            return None
-        # The render is done with the scene now, so the user's settings go back
-        # BEFORE anything else can raise. `_restore` never throws.
-        _restore(saved)
-        return finish()
+        return finish() if scene_restored else None
 
     return check_is_finished

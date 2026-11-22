@@ -12,9 +12,9 @@ Two mistakes both shipped in the first cut and were caught 2026-08-28 by reading
 
 **Viewport render is viewport-anchored.** `data/manual/editors/3dview/viewport_render.rst`: it renders "from the current viewpoint (rather than from the active camera, as would be the case with a regular render)", and "if you are not in an active camera view, a virtual camera is used to match the current perspective." `view_context=False` does not buy the camera back, and it is a 3D-Viewport menu operator that needs an area and region the bridge's timer callback does not have. A blocking clip whose framing depends on where the user left their mouse is worthless. `render.render` goes through the scene camera and the scene render settings, which is what makes `_PREVIS_ENGINE = BLENDER_WORKBENCH` load-bearing rather than decorative.
 
-**A synchronous animation render from a timer re-enters the main loop running it.** Upstream (`blmcp/tools/render_*_toolcode.py`) invokes with `INVOKE_DEFAULT` whenever `not bpy.app.background` and returns a `check_is_finished` that polls `bpy.app.is_job_running('RENDER')`. We do the same, and `bridge/deferred.py` (already vendored) holds the socket open and answers with the identical `{status, result}` envelope, so no caller can tell. The snapshot must not be restored in a `finally` on that path: the invoke returns before a frame exists, and upstream carries the same warning. Restore inside the checker, after the job ends.
+**A synchronous animation render from a timer re-enters the main loop running it.** Invoke with `INVOKE_DEFAULT` on the bridge path. An add-on timer polls `bpy.app.is_job_running('RENDER')` and restores the snapshot after the job ends, even if the client disconnects or times out. The bridge checker waits for that cleanup before discovering the output and replying with the usual `{status, result}` envelope.
 
-"Not running" means "finished" only after the job has started. The bridge polls 50 ms after the invoke, before Blender has spun the job up, so the checker must see the job running once (or let a grace window lapse, `_JOB_START_GRACE_SECONDS`) before it believes the render is over.
+The cleanup timer waits until it sees the job running once or `_JOB_START_GRACE_SECONDS` elapses. This gives Blender time to start the job after the invoke returns.
 
 ## Pin the whole Workbench shading block
 

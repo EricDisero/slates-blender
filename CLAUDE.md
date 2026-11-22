@@ -9,6 +9,7 @@ python scripts/build.py                 # builds dist/ (one zip) and prints the 
 python -m compileall -q slates_blender  # syntax check
 python tests/port_fallback.py           # asserts the bridge never binds an occupied port; must stay green
 python tests/bridge_security.py         # asserts nothing runs without the token; must stay green
+python tests/previs_check.py            # deferred scene restoration and unique output directories
 python tests/serve_stub.py              # harness, not assertions: serves the real bridge for 30s against a stubbed bpy
 ```
 
@@ -21,7 +22,7 @@ slates-blender/
 ├── blender_manifest.toml     extension manifest (id, version, wheels, version floor)
 ├── wheels/docutils-*.whl     required by the RST parser
 ├── scripts/build.py          zips the extension (hoists slates_blender/* to root)
-├── tests/                    port_fallback.py, bridge_security.py, serve_stub.py
+├── tests/                    bridge and previs checks, plus the bridge stub
 └── slates_blender/
     ├── __init__.py           registration, panel, operators, port binding
     ├── bridge_auth.py        the token and signed requests, in front of bridge/
@@ -40,7 +41,7 @@ slates-blender/
 - **The add-on is a dumb executor.** No model choice, no prompts, no credit logic, no project state, and no Slates business logic imported into this package. Anything that would need a plugin reinstall to change belongs in `slates-mcp`.
 - **`blender_version_min` tracks the bundled docs.** The corpus under `data/` is Blender 5.1; if you refresh the docs, move the floor with them. Mismatched docs are worse than none, because wrong-but-plausible signatures read as authoritative.
 - **Snapshot and restore everything a `bpy` call touches** (`_snapshot` and `_restore` in `previs.py`). It runs inside the user's live .blend, and a leftover engine or format corrupts their next hand render. `_snapshot` copies array properties, because an RNA array is a live proxy into Blender's memory.
-- **Blocking render is `render.render`, never `render.opengl`, and it is invoked, not exec'd.** Restore the snapshot inside the render checker after the job ends, never in a `finally` on that path.
+- **Render from the scene camera with `render.render`.** Invoke it on the interactive bridge path and restore the snapshot after Blender releases the scene, even if the client disconnected or timed out.
 - **Pin the whole Workbench shading block** (`_PREVIS_SHADING`) with the engine, so the render never rides on unseen scene values.
 - **Never guess the render output filename.** Render into an exclusive directory and discover what landed (`_newest_video_in`).
 - **Feature-detect, never branch on Blender version** (`_select_video_output`, `_apply_ffmpeg`, `scene._action_fcurves`). A property missing from the API reference: check the manual, then the running Blender.
