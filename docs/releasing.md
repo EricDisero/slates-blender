@@ -16,17 +16,15 @@ Users install through a static extension repository: `index.json` at `https://sl
 
 `UserExtensionRepo.use_sync_on_startup` is False by default for any repo a user adds (`data/api/bpy.types.UserExtensionRepo.rst`: "Allow Blender to check for updates upon launch (default False)"). `extensions.blender.org` only checks on launch because Blender ships it pre-enabled. The install URL accepts exactly `repository`, `blender_version_min`, `blender_max` and `platforms`, so nothing we put in the link can switch the check on. A subscribed user who restarts Blender still sees the old version. Verified 2026-08-28: a Blender subscribed to this repo, with 0.1.4 published, stayed on 0.1.3 after a restart.
 
-What the subscription buys is the in-Blender update path (Get Extensions, Refresh Remote, Update) instead of hunting for a zip: real, but not automatic. Turning the check on is one tick the user has to make, so it has to be told to them: `slates-web/src/app/blender/page.tsx` carries those instructions (open the Repositories dropdown in Get Extensions, select the repository, tick "Check for Updates on Startup") and is the only place a stuck user will look. Copy saying the add-on updates itself shipped once and was wrong.
+What the subscription buys is the in-Blender update path (Get Extensions, Refresh Remote, Update) instead of hunting for a zip: real, but not automatic. Turning the check on is one tick the user has to make, so it has to be told to them: `slates-web/src/app/copy/blender.ts` carries those instructions (open the Repositories dropdown in Get Extensions, select the repository, tick "Check for Updates on Startup") and is the only place a stuck user will look. Copy saying the add-on updates itself shipped once and was wrong.
 
 ## Release procedure
 
-A build is not a release: a zip nobody has listed is a zip nobody receives. `python scripts/build.py` writes `dist/slates_blender-<version>.zip` and prints the remaining commands:
+A build is not a release: a zip nobody has listed is a zip nobody receives. Run `python scripts/build.py`; it writes `dist/slates_blender-<version>.zip` and prints the exact remaining commands. Why they are what they are:
 
-1. `blender --command extension server-generate --repo-dir=dist`. Never hand-write `index.json`; the format is Blender's and we do not own it, the same rule that keeps `bridge/` vendored verbatim.
-2. Upload both from `slates-api/` with `upload-web-asset.mjs --prefix blender`. The zip is content-addressed and immutable (`--prune` removes the older zips from the bucket); `index.json` is a mutable manifest and needs `--replace`:
-   - `node scripts/upload-web-asset.mjs ../slates-blender/dist/<zip> --prefix blender --prune`
-   - `node scripts/upload-web-asset.mjs ../slates-blender/dist/index.json --prefix blender --replace`
-3. Bump `BLENDER_ADDON_VERSION` in `slates-web/src/app/lib/blender.ts` and deploy (`vercel --prod`), so the page's install link names the new zip.
+1. `index.json` comes from Blender's `server-generate`, never by hand; the format is Blender's and we do not own it, the same rule that keeps `bridge/` vendored verbatim.
+2. The zip is content-addressed and immutable, so its upload prunes older zips from the bucket; `index.json` is a mutable manifest, so its upload replaces it.
+3. Upload before bumping `BLENDER_ADDON_VERSION` and deploying slates-web, so the page's install link never names a zip that is not there yet.
 
 `dist/` holds one zip, always: `scripts/build.py` replaces the previous build with the new one, and the bucket follows the same rule via `--prune`. Two versions side by side is somebody installing the wrong one and losing a session to a fix that was already applied.
 

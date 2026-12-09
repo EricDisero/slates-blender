@@ -4,6 +4,8 @@ The wire protocol the add-on speaks, how deferred replies work, how to add a hel
 
 The client is `slates-mcp/packages/shared/src/clients/blender.ts`, and it probes ports 9876-9879 in the same order the add-on binds them. A protocol change is a two-repo edit (the workspace parent's `CLAUDE.md` states the rule).
 
+`tests/serve_stub.py` serves `bridge/server.py` with no Blender, so that client can exercise framing, the JSON envelope and error paths. `--legacy` serves it without the token guard, like an add-on from before the token.
+
 ---
 
 ## Vendored bridge files
@@ -42,7 +44,7 @@ A `mac` is HMAC-SHA256, in hex, of `<label>\0<nonce>\0<body>`, keyed with the to
 
 **Versions meet on the first message.** A client older than this sends a bare `execute` and gets a `status:error` telling the user to update Slates. A newer client's `hello` reaches an older add-on as an unknown type, and the client tells the user to update the add-on, having sent no code. A later incompatible change takes a new type name for the same reason.
 
-**The guard lives outside `bridge/`.** `bridge_auth.install` replaces `server._execute_code_from_request`, which both service paths read as a module global, so the vendored files stay byte-identical. If upstream renames that function, `tests/bridge_security.py` goes red.
+**The guard lives outside `bridge/`.** `bridge_auth.install` replaces `server._execute_code_from_request`, which both service paths read as a module global, so the vendored files stay as `NOTICE.md` records them (no edits beyond the import rewrites). If upstream renames that function, `tests/bridge_security.py` goes red.
 
 Executed code must assign a dict to `result`. `strict_json:false` means a stray Blender object comes back as its repr rather than failing the call; the agent can correct itself from a repr, not from a serialization error.
 
@@ -56,4 +58,4 @@ Put it in `previs.py`, `scene.py` or `docs.py`, then reach it from an op with `_
 
 ## Binding the port
 
-`bind()` failing is not how you learn a port is taken: probe it first. `bridge/server.py` sets `SO_REUSEADDR` (vendored, not ours to change). On Linux and macOS that only permits rebinding a `TIME_WAIT` socket, so a live listener still makes `bind` raise. On Windows it lets a second process bind a port another process is already listening on: verified 2026-08-28, two listeners on 127.0.0.1:9876, no error. `start_bridge`'s walk-forward therefore never fired: a second Blender bound 9876 too, and the MCP client (which probes 9876 first) drove whichever one Windows routed to, a render into the wrong .blend, silently. `_port_is_free` binds a plain optionless socket first, which is refused everywhere. `tests/port_fallback.py` locks it, and the same asymmetry applies to any future listener here.
+Probe a port before binding it: on Windows the vendored `SO_REUSEADDR` lets a second listener bind, so a working `bind()` proves nothing. The evidence is in the `_port_is_free` docstring in `slates_blender/__init__.py`, `tests/port_fallback.py` locks it, and the same asymmetry applies to any future listener here.

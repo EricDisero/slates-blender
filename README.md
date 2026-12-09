@@ -10,9 +10,8 @@ A Blender add-on that lets a Claude/Codex agent build a **blocking pass** — un
 
 ## Install
 
-1. Download `slates_blender-<version>.zip` from <https://slates.video/blender>.
-2. Blender → `Edit ▸ Preferences ▸ Add-ons ▸ Install from Disk`, pick the zip.
-3. The bridge starts on its own when Blender loads the add-on. To check it, or to stop it, press **N** in the 3D viewport and open the **Slates** tab. Turn off **Start bridge automatically** in the add-on's preferences to start it by hand with **Start Bridge**.
+1. Install from <https://slates.video/blender> by dragging its install button into Blender, and follow the steps there. Dragging subscribes Blender to the Slates extension repository, so new versions appear under Get Extensions; a zip installed from disk is never offered one.
+2. The bridge starts on its own when Blender loads the add-on. To check it, or to stop it, press **N** in the 3D viewport and open the **Slates** tab. Turn off **Start bridge automatically** in the add-on's preferences to start it by hand with **Start Bridge**.
 
 Requires **Blender 5.1+**. The floor is deliberate — the bundled API reference is the 5.1 set, and an agent grepping 4.x docs to write 5.x `bpy` is worse than one with no docs at all.
 
@@ -31,7 +30,7 @@ The Slates MCP server finds this Blender automatically while the bridge is runni
 
 ## What the agent gets
 
-Six tools, on top of the ~76 Slates ops it already has:
+Six tools, on top of the Slates ops it already has:
 
 | Tool | Does |
 |---|---|
@@ -44,7 +43,7 @@ Six tools, on top of the ~76 Slates ops it already has:
 
 There is deliberately **no camera-move library**. Camera work is written as `bpy` against the Blender documentation the add-on ships. A fixed menu of moves would cap the workflow at whatever we thought of.
 
-The workflow itself lives in five agent skills — `slates-previs-blocking`, `slates-camera-language`, `slates-blocking-to-prompt`, `slates-dialogue-blocking`, `slates-restyle-from-blocking` — shipped in `@slatesvideo/shared` and readable via `slates_get_prompting_guide`.
+The workflow itself lives in five agent skills — `slates-previs-blocking`, `slates-camera-language`, `slates-blocking-to-prompt`, `slates-dialogue-blocking`, `slates-restyle-from-blocking` — served by the Slates MCP server and readable via `slates_get_prompting_guide`.
 
 ---
 

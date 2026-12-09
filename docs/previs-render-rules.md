@@ -2,9 +2,11 @@
 
 Why the blocking render in `previs.py` and the scene summary in `scene.py` are built the way they are, with the receipts. Read before changing `render_blocking`, `_PREVIS_SHADING`, video output selection, keyframe timing, or anything that reads `bpy` data a Blender release may have moved.
 
-The rule for each is one line in [`CLAUDE.md`](../CLAUDE.md); the code comments in `previs.py` and `scene.py` carry the same reasoning beside the code.
-
 ---
+
+## Snapshot and restore everything a `bpy` call touches
+
+`_snapshot` and `_restore` in `previs.py`. The render runs inside the user's live .blend, and a leftover engine or format corrupts their next hand render. Array properties need a copy; see the `_snapshot` bullet below.
 
 ## Render with `render.render`, invoked
 
