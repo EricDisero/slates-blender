@@ -4,7 +4,7 @@ id = "slates_blender"
 version = "0.1.5"
 name = "Slates"
 tagline = "Block shots in 3D and drive Slates video generation from Blender"
-maintainer = "Slates <support@slates.video>"
+maintainer = "Slates <hello@slates.video>"
 type = "add-on"
 website = "https://slates.video"
 
